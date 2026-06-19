@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Email Generator</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+font-family:"Segoe UI",sans-serif;
+}
+
+body{
+min-height:100vh;
+background:#f4f7fb;
+display:flex;
+justify-content:center;
+align-items:center;
+padding:25px;
+}
+
+
+.app{
+
+width:1100px;
+max-width:100%;
+background:white;
+border-radius:25px;
+box-shadow:0 20px 50px rgba(0,0,0,.12);
+overflow:hidden;
+display:grid;
+grid-template-columns:300px 1fr;
+
+}
+
+
+.sidebar{
+
+background:#2563eb;
+color:white;
+padding:30px;
+
+}
+
+
+.logo{
+
+font-size:26px;
+font-weight:bold;
+margin-bottom:30px;
+
+}
+
+
+.sidebar p{
+
+opacity:.8;
+line-height:1.5;
+
+}
+
+
+select,textarea,button{
+
+width:100%;
+padding:14px;
+border-radius:12px;
+font-size:15px;
+
+}
+
+
+select,textarea{
+
+border:1px solid #ddd;
+outline:none;
+
+}
+
+
+textarea{
+
+resize:none;
+
+}
+
+
+#purpose{
+
+height:130px;
+margin-top:20px;
+
+}
+
+
+#result{
+
+height:330px;
+margin-top:20px;
+
+}
+
+
+.main{
+
+padding:35px;
+
+}
+
+
+h1{
+
+color:#111827;
+margin-bottom:10px;
+
+}
+
+
+.subtitle{
+
+color:#64748b;
+margin-bottom:25px;
+
+}
+
+
+.controls{
+
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:12px;
+margin-top:15px;
+
+}
+
+
+button{
+
+border:none;
+background:#2563eb;
+color:white;
+cursor:pointer;
+transition:.2s;
+
+}
+
+
+button:hover{
+
+transform:translateY(-2px);
+
+}
+
+
+.secondary{
+
+background:#111827;
+
+}
+
+
+.loader{
+
+display:none;
+margin-top:15px;
+color:#2563eb;
+font-weight:bold;
+
+}
+
+
+.history{
+
+margin-top:25px;
+background:#f8fafc;
+padding:15px;
+border-radius:15px;
+
+}
+
+
+.history-item{
+
+background:white;
+padding:12px;
+margin-top:10px;
+border-radius:10px;
+cursor:pointer;
+box-shadow:0 5px 15px #ddd;
+
+}
+
+
+@media(max-width:800px){
+
+.app{
+
+grid-template-columns:1fr;
+
+}
+
+.controls{
+
+grid-template-columns:1fr;
+
+}
+
+}
+
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<div class="app">
+
+
+<div class="sidebar">
+
+<div class="logo">
+✉ AI Writer
+</div>
+
+
+<p>
+Generate professional emails instantly using AI.
+</p>
+
+
+<br>
+
+
+<label>Email Template</label>
+
+<br><br>
+
+
+<select id="template" onchange="loadTemplate()">
+
+<option value="">Choose Template</option>
+
+<option value="leave">Leave Request</option>
+
+<option value="job">Job Application</option>
+
+<option value="complaint">Complaint</option>
+
+<option value="meeting">Meeting Request</option>
+
+</select>
+
+
+</div>
+
+
+
+<div class="main">
+
+
+<h1>AI Email Generator</h1>
+
+
+<p class="subtitle">
+Create, rewrite and export emails easily
+</p>
+
+
+<textarea
+id="purpose"
+placeholder="Describe your email purpose..."
+></textarea>
+
+
+
+<div class="controls">
+
+
+<select id="tone">
+
+<option>Professional</option>
+<option>Formal</option>
+<option>Friendly</option>
+<option>Persuasive</option>
+
+</select>
+
+
+<button onclick="generateEmail()">
+Generate
+</button>
+
+
+<button class="secondary" onclick="rewriteEmail()">
+Rewrite
+</button>
+
+
+<button onclick="copyEmail()">
+Copy
+</button>
+
+
+<button onclick="downloadPDF()">
+PDF
+</button>
+
+
+</div>
+
+
+<div class="loader" id="loader">
+Generating email...
+</div>
+
+
+
+<textarea
+id="result"
+readonly
+placeholder="Your generated email will appear here..."
+></textarea>
+
+
+
+
+<div class="history">
+
+
+<h3>
+Recent Emails
+</h3>
+
+
+<div id="historyList"></div>
+
+
+</div>
+
+
+</div>
+
+
+</div>
+
+
+
+<script>
+
+
+let historyEmails =
+JSON.parse(localStorage.getItem("emails")) || [];
+
+
+renderHistory();
+
+
+
+function loadTemplate(){
+
+let value =
+document.getElementById("template").value;
+
+
+let box =
+document.getElementById("purpose");
+
+
+if(value=="leave")
+box.value="Request leave for 2 days due to illness";
+
+
+if(value=="job")
+box.value="Apply for Software Developer position";
+
+
+if(value=="complaint")
+box.value="Complaint regarding delayed service";
+
+
+if(value=="meeting")
+box.value="Request a project discussion meeting";
+
+}
+
+
+
+async function generateEmail(){
+
+
+let purpose =
+document.getElementById("purpose").value;
+
+
+let tone =
+document.getElementById("tone").value;
+
+
+if(!purpose){
+alert("Enter purpose");
+return;
+}
+
+
+loader.style.display="block";
+
+
+let response =
+await fetch(
+"http://127.0.0.1:8000/generate-email",
+{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({
+purpose,
+tone
+})
+});
+
+
+let data =
+await response.json();
+
+
+result.value=data.email;
+
+
+saveHistory(data.email);
+
+
+loader.style.display="none";
+
+}
+
+
+
+async function rewriteEmail(){
+
+
+let email=result.value;
+
+
+let tone =
+document.getElementById("tone").value;
+
+
+let response =
+await fetch(
+"http://127.0.0.1:8000/rewrite-email",
+{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({
+email,
+tone
+})
+});
+
+
+let data =
+await response.json();
+
+
+result.value=data.email;
+
+
+}
+
+
+
+function copyEmail(){
+
+navigator.clipboard.writeText(result.value);
+
+alert("Copied");
+
+}
+
+
+
+function downloadPDF(){
+
+
+const {jsPDF}=window.jspdf;
+
+
+let doc=new jsPDF();
+
+
+doc.text(
+doc.splitTextToSize(result.value,180),
+10,
+10
+);
+
+
+doc.save("email.pdf");
+
+}
+
+
+
+function saveHistory(email){
+
+historyEmails.unshift(email);
+
+
+if(historyEmails.length>5)
+historyEmails.pop();
+
+
+localStorage.setItem(
+"emails",
+JSON.stringify(historyEmails)
+);
+
+
+renderHistory();
+
+}
+
+
+
+function renderHistory(){
+
+historyList.innerHTML="";
+
+
+historyEmails.forEach(email=>{
+
+
+let div=document.createElement("div");
+
+
+div.className="history-item";
+
+
+div.innerText=email.substring(0,70)+"...";
+
+
+div.onclick=()=>{
+result.value=email;
+};
+
+
+historyList.appendChild(div);
+
+
+});
+
+
+}
+
+
+</script>
+
+
+</body>
+</html>
